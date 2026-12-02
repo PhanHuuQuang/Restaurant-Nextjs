@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getMyOrders, type Order } from "@/api/orders";
+import { getStatusLabel } from "./constant";
 
 const OrdersPage = () => {
   const [orders, setOrders] = useState<Order[] | null>(null);
@@ -68,7 +69,7 @@ const OrdersPage = () => {
                   )
                   .join(", ")}
               </td>
-              <td className="py-6 px-1">{order.status}</td>
+              <td className="py-6 px-1">{getStatusLabel(order.status)}</td>
             </tr>
           ))}
         </tbody>
