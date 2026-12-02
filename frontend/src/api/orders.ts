@@ -8,6 +8,8 @@ export type OrderItemInput = {
 
 export type PaymentMethod = "CASH" | "CARD" | "WALLET";
 
+export type OrderStatus = "PENDING" | "PAID" | "DELIVERED" | "CANCELLED";
+
 export type CreateOrderInput = {
   address: string;
   phone: string;
@@ -36,7 +38,7 @@ export type Order = {
   serviceCost: number;
   deliveryCost: number;
   total: number;
-  status: string;
+  status: OrderStatus;
   paymentMethod: string;
   address: string;
   phone: string;

@@ -66,7 +66,7 @@ describe('OrdersPage', () => {
     vi.mocked(getMyOrders).mockResolvedValue(mockOrders as never);
     render(<OrdersPage />);
     expect(await screen.findByText('13133123313')).toBeDefined();
-    expect(screen.getByText('PAID')).toBeDefined();
+    expect(screen.getByText('Paid')).toBeDefined();
     expect(screen.getByText('12.96')).toBeDefined();
     expect(
       screen.getByText('Sicilian (Large) x2'),
@@ -94,5 +94,23 @@ describe('OrdersPage', () => {
     render(<OrdersPage />);
     await screen.findByText('You have no orders yet.');
     expect(getMyOrders).toHaveBeenCalled();
+  });
+
+  it('should render mapped status labels', async () => {
+    vi.mocked(getMyOrders).mockResolvedValue([
+      { ...mockOrders[0], id: 1, status: 'DELIVERED' },
+      { ...mockOrders[0], id: 2, status: 'CANCELLED' },
+    ] as never);
+    render(<OrdersPage />);
+    expect(await screen.findByText('Delivered')).toBeDefined();
+    expect(screen.getByText('Cancelled')).toBeDefined();
+  });
+
+  it('should fallback to raw status for unknown values', async () => {
+    vi.mocked(getMyOrders).mockResolvedValue([
+      { ...mockOrders[0], status: 'UNKNOWN' },
+    ] as never);
+    render(<OrdersPage />);
+    expect(await screen.findByText('UNKNOWN')).toBeDefined();
   });
 });

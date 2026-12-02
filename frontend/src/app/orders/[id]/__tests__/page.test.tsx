@@ -66,6 +66,7 @@ describe('OrderDetailPage', () => {
       screen.getByText((content) => content.includes('456 Oak St')),
     ).toBeDefined();
     expect(screen.getByText('$17.12')).toBeDefined();
+    expect(screen.getByText('Pending')).toBeDefined();
   });
 
   it('should call getOrder with the param id', async () => {

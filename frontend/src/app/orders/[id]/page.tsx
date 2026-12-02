@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { getOrder, type Order } from "@/api/orders";
+import { getStatusLabel } from "../constant";
 
 const OrderDetailPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -47,7 +48,7 @@ const OrderDetailPage = () => {
           </p>
         </div>
         <span className="bg-red-100 px-4 py-2 rounded-md font-bold uppercase">
-          {order.status}
+          {getStatusLabel(order.status)}
         </span>
       </div>
 
