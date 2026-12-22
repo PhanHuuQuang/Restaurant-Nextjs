@@ -39,7 +39,7 @@ frontend/
 
 ## Prerequisites
 
-- Node.js >= 18 and npm
+- Node.js >= 20.19.0 and npm (see `engines` in `package.json`; this matches the Next.js 16 / Vite 8 toolchain requirement)
 - The [backend](../backend/README.md) must be installed and **running on port 5555**, including the database seed, otherwise all pages will fail to load data.
 
 ## Setup
@@ -49,8 +49,10 @@ Run all commands from the `frontend/` directory.
 ### 1. Install dependencies
 
 ```bash
-npm install
+npm ci
 ```
+
+Use `npm ci` for reproducible installs (it installs exactly what's in `package-lock.json`). Use `npm install` only when intentionally updating dependencies.
 
 ### 2. Create the `.env` file
 
