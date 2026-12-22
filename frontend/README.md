@@ -39,7 +39,7 @@ frontend/
 
 ## Prerequisites
 
-- Node.js >= 20.19.0 and npm (see `engines` in `package.json`; this matches the Next.js 16 / Vite 8 toolchain requirement)
+- Node.js **22.14.0** (see `.nvmrc`) and npm **10.9.2**. CI uses these exact versions.
 - The [backend](../backend/README.md) must be installed and **running on port 5555**, including the database seed, otherwise all pages will fail to load data.
 
 ## Setup
@@ -53,6 +53,18 @@ npm ci
 ```
 
 Use `npm ci` for reproducible installs (it installs exactly what's in `package-lock.json`). Use `npm install` only when intentionally updating dependencies.
+
+### Production build
+
+From a clean checkout, select Node.js 22.14.0 (for example, `nvm install 22.14.0` and `nvm use 22.14.0`), then run:
+
+```bash
+npm install --global npm@10.9.2
+npm ci
+npm run build
+```
+
+TypeScript is pinned to 5.9.3 in the manifest and lockfile. The production build includes TypeScript checking; do not enable `typescript.ignoreBuildErrors`. CI runs the same install and build without a local `.env` file or backend server. A running backend and real OAuth settings are required when using the application.
 
 ### 2. Create the `.env` file
 
