@@ -105,7 +105,7 @@ describe('CheckoutPage', () => {
 
   it('should require address and phone before continuing', () => {
     seedCart();
-    renderPage({ ...user, phone: undefined, address: undefined });
+    renderPage({ ...user, phone: '', address: '' });
     fireEvent.click(screen.getByText('Continue'));
     expect(
       screen.getByText('Please provide both delivery address and phone number.'),
