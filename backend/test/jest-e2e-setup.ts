@@ -1,4 +1,3 @@
-import * as path from 'node:path';
-import * as dotenv from 'dotenv';
+import { loadTestEnvironment } from '../scripts/test-environment';
 
-dotenv.config({ path: path.resolve(__dirname, '..', '.env'), quiet: true });
+loadTestEnvironment();

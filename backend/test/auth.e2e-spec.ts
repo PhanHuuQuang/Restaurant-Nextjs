@@ -3,6 +3,7 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import * as request from 'supertest';
 import { AppModule } from './../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { cleanTestDatabase } from './database';
 
 describe('Auth (e2e)', () => {
   let app: INestApplication;
@@ -23,11 +24,15 @@ describe('Auth (e2e)', () => {
   });
 
   afterAll(async () => {
-    await app.close();
+    try {
+      if (prisma) await cleanTestDatabase(prisma);
+    } finally {
+      await app?.close();
+    }
   });
 
   beforeEach(async () => {
-    await prisma.user.deleteMany();
+    await cleanTestDatabase(prisma);
   });
 
   describe('/auth/register (POST)', () => {

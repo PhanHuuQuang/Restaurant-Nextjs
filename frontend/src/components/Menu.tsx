@@ -54,6 +54,7 @@ const Menu = () => {
               <Link href="/orders" onClick={() => setOpen(false)}>
                 Orders
               </Link>
+              {user.role === "ADMIN" && <Link href="/admin" onClick={() => setOpen(false)}>Admin dashboard</Link>}
               <button
                 onClick={() => {
                   logout();

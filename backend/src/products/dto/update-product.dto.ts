@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsArray,
+  ArrayUnique,
   IsBoolean,
   IsInt,
   IsNotEmpty,
@@ -33,6 +34,15 @@ export class UpdateProductDto {
 
   @IsOptional()
   @IsArray()
+  @ArrayUnique(
+    (option: ProductOptionDto) =>
+      typeof option?.title === 'string'
+        ? option.title.toLowerCase()
+        : option?.title,
+    {
+      message: 'Each product size must have a unique name.',
+    },
+  )
   @ValidateNested({ each: true })
   @Type(() => ProductOptionDto)
   options?: ProductOptionDto[];

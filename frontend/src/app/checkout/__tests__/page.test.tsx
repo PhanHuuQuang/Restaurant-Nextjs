@@ -112,20 +112,25 @@ describe('CheckoutPage', () => {
     ).toBeDefined();
   });
 
-  it('should move to payment step and place order', async () => {
+  it('should offer only COD and place a cash-on-delivery order', async () => {
     seedCart();
     renderPage();
     fireEvent.click(screen.getByText('Continue'));
 
     expect(screen.getByText('Payment Method')).toBeDefined();
-    fireEvent.click(screen.getByLabelText('E-Wallet'));
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
+    expect(
+      (screen.getByLabelText('Cash on Delivery (COD)') as HTMLInputElement).checked,
+    ).toBe(true);
+    expect(screen.queryByLabelText('Credit / Debit Card')).toBeNull();
+    expect(screen.queryByLabelText('E-Wallet')).toBeNull();
     fireEvent.click(screen.getByText('PLACE ORDER'));
 
     await waitFor(() =>
       expect(createOrder).toHaveBeenCalledWith({
         address: '456 Oak St',
         phone: '0123456789',
-        paymentMethod: 'WALLET',
+        paymentMethod: 'CASH',
         items: [{ productId: 1, quantity: 2, sizeOption: 'Large' }],
       }),
     );

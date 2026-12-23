@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -7,10 +8,15 @@ import {
 import { CreateOrderDto } from './dto/create-order.dto';
 import { PaginationQueryDto } from '../shared/dto/pagination-query.dto';
 import { PrismaService } from '../prisma/prisma.service';
-import { PaymentMethod, Role, Status } from '../../prisma/generated/prisma/enums';
+import {
+  PaymentMethod,
+  Role,
+  Status,
+} from '../../prisma/generated/prisma/enums';
+import { PrismaClientKnownRequestError } from '@prisma/client/runtime/client';
 
 const ALLOWED_TRANSITIONS: Record<Status, Status[]> = {
-  [Status.PENDING]: [Status.PAID, Status.CANCELLED],
+  [Status.PENDING]: [Status.DELIVERED, Status.CANCELLED],
   [Status.PAID]: [Status.DELIVERED, Status.CANCELLED],
   [Status.DELIVERED]: [],
   [Status.CANCELLED]: [],
@@ -32,7 +38,9 @@ export class OrdersService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(userId: number, createOrderDto: CreateOrderDto) {
-    const productIds = createOrderDto.items.map((i) => i.productId);
+    const productIds = [
+      ...new Set(createOrderDto.items.map((i) => i.productId)),
+    ];
     const products = await this.prisma.product.findMany({
       where: { id: { in: productIds }, deletedAt: null },
       include: { options: true },
@@ -153,10 +161,20 @@ export class OrdersService {
       );
     }
 
-    return this.prisma.order.update({
-      where: { id },
-      data: { status },
-      ...orderWithItems,
-    });
+    try {
+      return await this.prisma.order.update({
+        where: { id, status: order.status, deletedAt: null },
+        data: { status },
+        ...orderWithItems,
+      });
+    } catch (error) {
+      if (
+        error instanceof PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        throw new ConflictException('Order changed. Refresh and try again.');
+      }
+      throw error;
+    }
   }
 }

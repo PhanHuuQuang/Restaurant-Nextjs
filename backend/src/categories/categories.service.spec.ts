@@ -121,7 +121,7 @@ describe('CategoriesService', () => {
       const result = await service.update('pizzas', dto);
 
       expect(prisma.category.update).toHaveBeenCalledWith({
-        where: { slug: 'pizzas' },
+        where: { slug: 'pizzas', deletedAt: null },
         data: dto,
       });
       expect(result).toEqual(updatedCategory);
@@ -140,8 +140,16 @@ describe('CategoriesService', () => {
 
       expect(prisma.category.findFirst).toHaveBeenCalled();
       expect(prisma.category.update).toHaveBeenCalledWith({
-        where: { slug: 'pizzas' },
-        data: { deletedAt: expect.any(Date) },
+        where: { slug: 'pizzas', deletedAt: null },
+        data: {
+          deletedAt: expect.any(Date),
+          products: {
+            updateMany: {
+              where: { deletedAt: null },
+              data: { deletedAt: expect.any(Date) },
+            },
+          },
+        },
       });
     });
 

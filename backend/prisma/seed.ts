@@ -1,11 +1,7 @@
-import 'dotenv/config';
+import * as dotenv from 'dotenv';
 import { PrismaClient } from '../prisma/generated/prisma/client';
-import { Role } from '../prisma/generated/prisma/enums';
 import { PrismaPg } from '@prisma/adapter-pg';
-import * as bcrypt from 'bcryptjs';
-
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
-const prisma = new PrismaClient({ adapter });
+import { assertDevelopmentDatabase } from '../scripts/database-safety';
 
 const defaultOptions = [
   { title: 'Small', additionalPrice: 0 },
@@ -13,29 +9,15 @@ const defaultOptions = [
   { title: 'Large', additionalPrice: 6 },
 ];
 
-async function main() {
-  const adminEmail = process.env.ADMIN_EMAIL ?? 'admin@restaurant.com';
-  const adminPassword = process.env.ADMIN_PASSWORD ?? 'Admin@123';
-
-  await prisma.user.upsert({
-    where: { email: adminEmail },
-    update: { role: Role.ADMIN },
+export async function seedDemo(
+  prisma: Pick<PrismaClient, 'category' | 'product'>,
+  env: Record<string, string | undefined> = process.env,
+) {
+  assertDevelopmentDatabase(env);
+  const pizzas = await prisma.category.upsert({
+    where: { slug: 'pizzas' },
+    update: {},
     create: {
-      name: 'Admin',
-      email: adminEmail,
-      password: await bcrypt.hash(adminPassword, 10),
-      role: Role.ADMIN,
-    },
-  });
-
-  await prisma.orderItem.deleteMany();
-  await prisma.order.deleteMany();
-  await prisma.productOption.deleteMany();
-  await prisma.product.deleteMany();
-  await prisma.category.deleteMany();
-
-  const pizzas = await prisma.category.create({
-    data: {
       slug: 'pizzas',
       title: 'Cheesy Pizzas',
       description:
@@ -45,8 +27,10 @@ async function main() {
     },
   });
 
-  const burgers = await prisma.category.create({
-    data: {
+  const burgers = await prisma.category.upsert({
+    where: { slug: 'burgers' },
+    update: {},
+    create: {
       slug: 'burgers',
       title: 'Juicy Burgers',
       description:
@@ -56,8 +40,10 @@ async function main() {
     },
   });
 
-  const pastas = await prisma.category.create({
-    data: {
+  const pastas = await prisma.category.upsert({
+    where: { slug: 'pastas' },
+    update: {},
+    create: {
       slug: 'pastas',
       title: 'Italian Pastas',
       description:
@@ -180,6 +166,10 @@ async function main() {
   ];
 
   for (const product of products) {
+    const existing = await prisma.product.findFirst({
+      where: { title: product.title, categoryId: product.categoryId },
+    });
+    if (existing) continue;
     await prisma.product.create({
       data: {
         title: product.title,
@@ -198,11 +188,22 @@ async function main() {
   console.log('Seed completed successfully!');
 }
 
-main()
-  .catch((e) => {
-    console.error(e);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
+async function main() {
+  dotenv.config({ quiet: true });
+  const databaseUrl = assertDevelopmentDatabase(process.env);
+  const prisma = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: databaseUrl }),
   });
+  try {
+    await seedDemo(prisma);
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(error instanceof Error ? error.message : 'Demo seeding failed.');
+    process.exitCode = 1;
+  });
+}

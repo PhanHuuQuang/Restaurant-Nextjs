@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
@@ -8,6 +9,7 @@ import { Decimal } from '../../prisma/generated/prisma/internal/prismaNamespace'
 import { OrdersService } from './orders.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { Role, Status } from '../../prisma/generated/prisma/enums';
+import { PrismaClientKnownRequestError } from '@prisma/client/runtime/client';
 
 describe('OrdersService', () => {
   let service: OrdersService;
@@ -78,6 +80,105 @@ describe('OrdersService', () => {
   });
 
   describe('create', () => {
+    it('should save separate sizes of one product with their own prices and quantities', async () => {
+      prisma.product.findMany.mockResolvedValue([
+        {
+          ...mockProduct,
+          options: [
+            { id: 2, title: 'Small', additionalPrice: new Decimal('2.00') },
+            ...mockProduct.options,
+          ],
+        },
+      ]);
+      prisma.order.create.mockResolvedValue(mockOrder);
+      prisma.$transaction.mockImplementation((fn) => fn(prisma));
+
+      await service.create(1, {
+        address: '123 Main St',
+        phone: '1234567890',
+        items: [
+          { productId: 1, quantity: 2, sizeOption: 'Small' },
+          { productId: 1, quantity: 3, sizeOption: 'Large' },
+        ],
+      });
+
+      expect(prisma.product.findMany).toHaveBeenCalledWith({
+        where: { id: { in: [1] }, deletedAt: null },
+        include: { options: true },
+      });
+      expect(prisma.order.create).toHaveBeenCalledTimes(1);
+      expect(prisma.order.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            userId: 1,
+            subtotal: 69,
+            serviceCost: 3.45,
+            deliveryCost: 0,
+            total: 72.45,
+            items: {
+              create: [
+                {
+                  productId: 1,
+                  quantity: 2,
+                  sizeOption: 'Small',
+                  price: new Decimal('12.00'),
+                },
+                {
+                  productId: 1,
+                  quantity: 3,
+                  sizeOption: 'Large',
+                  price: new Decimal('15.00'),
+                },
+              ],
+            },
+          }),
+        }),
+      );
+    });
+
+    it('should reject an unknown product alongside repeated product IDs', async () => {
+      prisma.product.findMany.mockResolvedValue([mockProduct]);
+
+      await expect(
+        service.create(1, {
+          address: '123 Main St',
+          phone: '1234567890',
+          items: [
+            { productId: 1, quantity: 1 },
+            { productId: 1, quantity: 2, sizeOption: 'Large' },
+            { productId: 99, quantity: 1 },
+          ],
+        }),
+      ).rejects.toThrow(
+        new BadRequestException('One or more products not found'),
+      );
+
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.order.create).not.toHaveBeenCalled();
+    });
+
+    it('should reject an invalid size on a repeated product ID', async () => {
+      prisma.product.findMany.mockResolvedValue([mockProduct]);
+
+      await expect(
+        service.create(1, {
+          address: '123 Main St',
+          phone: '1234567890',
+          items: [
+            { productId: 1, quantity: 1, sizeOption: 'Large' },
+            { productId: 1, quantity: 2, sizeOption: 'Invalid' },
+          ],
+        }),
+      ).rejects.toThrow(
+        new BadRequestException(
+          'Invalid size option "Invalid" for product "Pizza"',
+        ),
+      );
+
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.order.create).not.toHaveBeenCalled();
+    });
+
     it('should create an order with computed totals', async () => {
       prisma.product.findMany.mockResolvedValue([mockProduct]);
       prisma.$transaction.mockImplementation((fn: (tx: any) => unknown) =>
@@ -166,7 +267,9 @@ describe('OrdersService', () => {
 
       expect(prisma.order.findMany).toHaveBeenCalledWith({
         where: { userId: 1, deletedAt: null },
-        include: expect.objectContaining({ items: { include: expect.any(Object) } }),
+        include: expect.objectContaining({
+          items: { include: expect.any(Object) },
+        }),
         orderBy: { createdAt: 'desc' },
       });
       expect(result).toEqual([mockOrder]);
@@ -225,7 +328,9 @@ describe('OrdersService', () => {
         skip: 0,
         take: 10,
         where: { deletedAt: null },
-        include: expect.objectContaining({ items: { include: expect.any(Object) } }),
+        include: expect.objectContaining({
+          items: { include: expect.any(Object) },
+        }),
         orderBy: { createdAt: 'desc' },
       });
       expect(prisma.order.count).toHaveBeenCalledWith({
@@ -246,7 +351,9 @@ describe('OrdersService', () => {
         skip: 20,
         take: 10,
         where: { deletedAt: null },
-        include: expect.objectContaining({ items: { include: expect.any(Object) } }),
+        include: expect.objectContaining({
+          items: { include: expect.any(Object) },
+        }),
         orderBy: { createdAt: 'desc' },
       });
       expect(result.meta).toEqual({
@@ -270,20 +377,37 @@ describe('OrdersService', () => {
   });
 
   describe('updateStatus', () => {
-    it('should transition PENDING to PAID', async () => {
+    it('rejects a stale update if another admin already changed the order', async () => {
       prisma.order.findUnique.mockResolvedValue({
         ...mockOrder,
         status: Status.PENDING,
       });
-      const updated = { ...mockOrder, status: Status.PAID };
+      prisma.order.update.mockRejectedValue(
+        new PrismaClientKnownRequestError('No matching order', {
+          code: 'P2025',
+          clientVersion: '7.9.1',
+        }),
+      );
+      await expect(service.updateStatus(1, Status.DELIVERED)).rejects.toThrow(
+        ConflictException,
+      );
+    });
+    it('should transition PENDING to DELIVERED for COD', async () => {
+      prisma.order.findUnique.mockResolvedValue({
+        ...mockOrder,
+        status: Status.PENDING,
+      });
+      const updated = { ...mockOrder, status: Status.DELIVERED };
       prisma.order.update.mockResolvedValue(updated);
 
-      const result = await service.updateStatus(1, Status.PAID);
+      const result = await service.updateStatus(1, Status.DELIVERED);
 
       expect(prisma.order.update).toHaveBeenCalledWith({
-        where: { id: 1 },
-        data: { status: Status.PAID },
-        include: expect.objectContaining({ items: { include: expect.any(Object) } }),
+        where: { id: 1, status: Status.PENDING, deletedAt: null },
+        data: { status: Status.DELIVERED },
+        include: expect.objectContaining({
+          items: { include: expect.any(Object) },
+        }),
       });
       expect(result).toEqual(updated);
     });
@@ -314,13 +438,13 @@ describe('OrdersService', () => {
       expect(result.status).toBe(Status.DELIVERED);
     });
 
-    it('should throw BadRequestException for invalid transition (PENDING to DELIVERED)', async () => {
+    it('should reject marking a pending COD order paid before delivery', async () => {
       prisma.order.findUnique.mockResolvedValue({
         ...mockOrder,
         status: Status.PENDING,
       });
 
-      await expect(service.updateStatus(1, Status.DELIVERED)).rejects.toThrow(
+      await expect(service.updateStatus(1, Status.PAID)).rejects.toThrow(
         BadRequestException,
       );
     });

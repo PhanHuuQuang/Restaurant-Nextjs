@@ -11,7 +11,7 @@ import { OrdersModule } from './orders/orders.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot(),
+    ConfigModule.forRoot({ ignoreEnvFile: process.env.NODE_ENV === 'test' }),
     PrismaModule,
     CategoriesModule,
     ProductsModule,

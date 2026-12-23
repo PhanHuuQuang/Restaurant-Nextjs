@@ -85,6 +85,17 @@ Open `http://localhost:3000` in your browser.
 
 > The backend runs on port 5555, the frontend on port 3000. They are separate servers.
 
+## Admin dashboard
+
+Sign in with an admin account, then open `/admin` or use **Admin dashboard** in the profile menu (desktop) or navigation menu (mobile). Provision the account using the backend's `npm run admin:provision` command with explicit credentials.
+
+- `/admin` lists orders with pagination and links to customer, delivery, item, size, and price details.
+- `/admin/orders/[id]` confirms COD delivery and cash collection, or cancels a pending order. Delivered and cancelled orders cannot change status. Existing paid orders can still be delivered or cancelled.
+- `/admin/categories` creates, edits, and archives categories. Archiving a category also archives its products after confirmation.
+- `/admin/products` creates and edits product details, category, base price, featured status, and size surcharges. Each size name must be unique. Products can be archived after confirmation.
+
+Archived menu entries leave the storefront; existing orders retain their saved sizes, quantities, and unit prices. Dashboard pages wait for authentication and block customers and visitors. The backend separately enforces admin access for every management action and checks the current account role on each authenticated request.
+
 ## Useful Commands
 
 ```bash

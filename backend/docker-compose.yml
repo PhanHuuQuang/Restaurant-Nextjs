@@ -10,7 +10,7 @@ services:
     environment:
       POSTGRES_USER: restaurant
       POSTGRES_PASSWORD: restaurant
-      POSTGRES_DB: restaurant
+      POSTGRES_DB: restaurant_dev
     volumes:
       - postgres_data:/var/lib/postgresql/data
 

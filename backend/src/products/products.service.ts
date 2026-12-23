@@ -9,6 +9,7 @@ export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(createProductDto: CreateProductDto) {
+    await this.requireActiveCategory(createProductDto.categoryId);
     const { options, ...productData } = createProductDto;
 
     return this.prisma.product.create({
@@ -80,12 +81,11 @@ export class ProductsService {
 
   async update(id: number, updateProductDto: UpdateProductDto) {
     await this.findOne(id);
+    if (updateProductDto.categoryId !== undefined) {
+      await this.requireActiveCategory(updateProductDto.categoryId);
+    }
 
     const { options, ...productData } = updateProductDto;
-
-    if (options) {
-      await this.prisma.productOption.deleteMany({ where: { productId: id } });
-    }
 
     return this.prisma.product.update({
       where: { id },
@@ -94,6 +94,7 @@ export class ProductsService {
         ...(options
           ? {
               options: {
+                deleteMany: {},
                 create: options.map((o) => ({
                   title: o.title,
                   additionalPrice: o.additionalPrice,
@@ -112,5 +113,12 @@ export class ProductsService {
       where: { id },
       data: { deletedAt: new Date() },
     });
+  }
+
+  private async requireActiveCategory(id: number) {
+    const category = await this.prisma.category.findFirst({
+      where: { id, deletedAt: null },
+    });
+    if (!category) throw new NotFoundException('Active category not found');
   }
 }

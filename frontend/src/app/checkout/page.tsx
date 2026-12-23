@@ -5,13 +5,8 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCart, itemKey } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
-import { createOrder, type PaymentMethod } from "@/api/orders";
-
-const PAYMENT_OPTIONS: { value: PaymentMethod; label: string }[] = [
-  { value: "CASH", label: "Cash on Delivery" },
-  { value: "CARD", label: "Credit / Debit Card" },
-  { value: "WALLET", label: "E-Wallet" },
-];
+import { createOrder } from "@/api/orders";
+import { CASH_ON_DELIVERY_LABEL } from "@/lib/payment";
 
 const inputClass =
   "p-3 ring-1 ring-red-400 rounded-md text-red-500 bg-white outline-none focus:ring-2";
@@ -31,7 +26,6 @@ const CheckoutPage = () => {
   const [step, setStep] = useState(0);
   const [address, setAddress] = useState<string | null>(null);
   const [phone, setPhone] = useState<string | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
   const [error, setError] = useState<string | null>(null);
   const [placing, setPlacing] = useState(false);
 
@@ -72,7 +66,7 @@ const CheckoutPage = () => {
       const order = await createOrder({
         address: effectiveAddress.trim(),
         phone: effectivePhone.trim(),
-        paymentMethod,
+        paymentMethod: "CASH",
         items: items.map((i) => ({
           productId: i.productId,
           quantity: i.quantity,
@@ -177,29 +171,20 @@ const CheckoutPage = () => {
             <div>
               <h2 className="text-xl font-bold">Payment Method</h2>
               <p className="text-sm text-gray-500">
-                How would you like to pay?
+                Pay in cash when your order arrives.
               </p>
             </div>
             <div className="flex flex-col gap-3">
-              {PAYMENT_OPTIONS.map((option) => (
-                <label
-                  key={option.value}
-                  className={`flex items-center gap-3 p-3 rounded-md ring-1 cursor-pointer bg-white text-red-500 ${
-                    paymentMethod === option.value
-                      ? "ring-red-500"
-                      : "ring-red-200"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    value={option.value}
-                    checked={paymentMethod === option.value}
-                    onChange={() => setPaymentMethod(option.value)}
-                  />
-                  {option.label}
-                </label>
-              ))}
+              <label className="flex items-center gap-3 p-3 rounded-md ring-1 ring-red-500 bg-white text-red-500">
+                <input
+                  type="radio"
+                  name="paymentMethod"
+                  value="CASH"
+                  checked
+                  readOnly
+                />
+                {CASH_ON_DELIVERY_LABEL}
+              </label>
             </div>
             {error && <p className="text-sm text-red-700">{error}</p>}
             <div className="flex gap-3 self-end">

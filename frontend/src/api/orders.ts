@@ -13,7 +13,7 @@ export type OrderStatus = "PENDING" | "PAID" | "DELIVERED" | "CANCELLED";
 export type CreateOrderInput = {
   address: string;
   phone: string;
-  paymentMethod?: PaymentMethod;
+  paymentMethod?: "CASH";
   items: OrderItemInput[];
 };
 

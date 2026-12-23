@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { getOrder, type Order } from "@/api/orders";
 import { getStatusLabel } from "../constant";
+import { getPaymentMethodLabel } from "@/lib/payment";
 
 const OrderDetailPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -89,7 +90,10 @@ const OrderDetailPage = () => {
             <p className="text-sm">Address: {order.address}</p>
             <p className="text-sm">Phone: {order.phone}</p>
             <p className="text-sm mt-2">
-              Payment method: <span className="font-bold">{order.paymentMethod}</span>
+              Payment method:{" "}
+              <span className="font-bold">
+                {getPaymentMethodLabel(order.paymentMethod)}
+              </span>
             </p>
           </div>
           <div className="bg-fuchsia-50 rounded-md p-4">
