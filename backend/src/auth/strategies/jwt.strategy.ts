@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { Request } from 'express';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { TOKEN_COOKIE_NAME } from '../auth-cookies';
+import { PrismaService } from '../../prisma/prisma.service';
 
 function cookieExtractor(req: Request): string | null {
   if (req?.cookies?.[TOKEN_COOKIE_NAME]) {
@@ -24,7 +25,10 @@ function cookieExtractor(req: Request): string | null {
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
-  constructor(config: ConfigService) {
+  constructor(
+    config: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([
         ExtractJwt.fromAuthHeaderAsBearerToken(),
@@ -35,6 +39,11 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
   }
   async validate(payload: { sub: number; email: string; role: string }) {
-    return { userId: payload.sub, email: payload.email, role: payload.role };
+    const user = await this.prisma.user.findFirst({
+      where: { id: payload.sub, deletedAt: null },
+      select: { id: true, email: true, role: true },
+    });
+    if (!user) throw new UnauthorizedException('Account is unavailable');
+    return { userId: user.id, email: user.email, role: user.role };
   }
 }

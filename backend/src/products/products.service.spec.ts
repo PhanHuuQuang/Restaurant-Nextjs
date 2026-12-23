@@ -6,6 +6,7 @@ import { PrismaService } from '../prisma/prisma.service';
 describe('ProductsService', () => {
   let service: ProductsService;
   let prisma: {
+    category: { findFirst: jest.Mock };
     product: {
       create: jest.Mock;
       findMany: jest.Mock;
@@ -42,6 +43,7 @@ describe('ProductsService', () => {
 
   beforeEach(async () => {
     prisma = {
+      category: { findFirst: jest.fn().mockResolvedValue({ id: 1 }) },
       product: {
         create: jest.fn(),
         findMany: jest.fn(),
@@ -71,6 +73,13 @@ describe('ProductsService', () => {
   });
 
   describe('create', () => {
+    it('rejects missing or archived categories before creating a product', async () => {
+      prisma.category.findFirst.mockResolvedValue(null);
+      await expect(
+        service.create({ title: 'Pizza', categoryId: 99, price: 10 }),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.product.create).not.toHaveBeenCalled();
+    });
     it('should create a product without options', async () => {
       const dto = { title: 'Margherita', price: 12.99, categoryId: 1 };
       prisma.product.create.mockResolvedValue(mockProductWithOptions);
@@ -218,6 +227,15 @@ describe('ProductsService', () => {
   });
 
   describe('update', () => {
+    it('rejects an archived category before changing prices or sizes', async () => {
+      prisma.product.findFirst.mockResolvedValue(mockProductWithOptions);
+      prisma.category.findFirst.mockResolvedValue(null);
+      await expect(
+        service.update(1, { categoryId: 99, options: [] }),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.product.update).not.toHaveBeenCalled();
+      expect(prisma.productOption.deleteMany).not.toHaveBeenCalled();
+    });
     it('should update a product without options', async () => {
       const dto = { title: 'Updated Margherita' };
       prisma.product.findFirst.mockResolvedValue(mockProductWithOptions);
@@ -251,14 +269,13 @@ describe('ProductsService', () => {
 
       await service.update(1, dto);
 
-      expect(prisma.productOption.deleteMany).toHaveBeenCalledWith({
-        where: { productId: 1 },
-      });
+      expect(prisma.productOption.deleteMany).not.toHaveBeenCalled();
       expect(prisma.product.update).toHaveBeenCalledWith({
         where: { id: 1 },
         data: {
           title: 'Updated',
           options: {
+            deleteMany: {},
             create: [{ title: 'Medium', additionalPrice: 2 }],
           },
         },

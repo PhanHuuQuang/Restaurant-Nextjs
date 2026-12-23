@@ -5,6 +5,7 @@ import * as bcrypt from 'bcryptjs';
 import { AppModule } from './../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { Role, Status } from '../prisma/generated/prisma/enums';
+import { cleanTestDatabase } from './database';
 
 describe('Orders Admin (e2e)', () => {
   let app: INestApplication;
@@ -29,22 +30,15 @@ describe('Orders Admin (e2e)', () => {
   });
 
   afterAll(async () => {
-    await prisma.orderItem.deleteMany();
-    await prisma.order.deleteMany();
-    await prisma.productOption.deleteMany();
-    await prisma.product.deleteMany();
-    await prisma.category.deleteMany();
-    await prisma.user.deleteMany();
-    await app.close();
+    try {
+      if (prisma) await cleanTestDatabase(prisma);
+    } finally {
+      await app?.close();
+    }
   });
 
   beforeEach(async () => {
-    await prisma.orderItem.deleteMany();
-    await prisma.order.deleteMany();
-    await prisma.productOption.deleteMany();
-    await prisma.product.deleteMany();
-    await prisma.category.deleteMany();
-    await prisma.user.deleteMany();
+    await cleanTestDatabase(prisma);
 
     await prisma.user.create({
       data: {
@@ -141,21 +135,21 @@ describe('Orders Admin (e2e)', () => {
   });
 
   describe('PATCH /orders/:id/status', () => {
-    it('should transition PENDING to PAID for admin', async () => {
+    it('should transition PENDING to DELIVERED for COD', async () => {
       const res = await request(app.getHttpServer())
         .patch(`/orders/${orderId}/status`)
         .set('Cookie', adminCookie)
-        .send({ status: 'PAID' })
+        .send({ status: 'DELIVERED' })
         .expect(200);
 
-      expect(res.body.status).toBe(Status.PAID);
+      expect(res.body.status).toBe(Status.DELIVERED);
     });
 
-    it('should return 400 for invalid transition (PENDING to DELIVERED)', async () => {
+    it('should reject marking a pending COD order paid before delivery', async () => {
       await request(app.getHttpServer())
         .patch(`/orders/${orderId}/status`)
         .set('Cookie', adminCookie)
-        .send({ status: 'DELIVERED' })
+        .send({ status: 'PAID' })
         .expect(400);
     });
 

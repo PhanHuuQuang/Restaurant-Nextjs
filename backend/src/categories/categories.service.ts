@@ -33,16 +33,22 @@ export class CategoriesService {
 
   update(slug: string, updateCategoryDto: UpdateCategoryDto) {
     return this.prisma.category.update({
-      where: { slug },
+      where: { slug, deletedAt: null },
       data: updateCategoryDto,
     });
   }
 
   async remove(slug: string) {
     await this.findOne(slug);
+    const deletedAt = new Date();
     return this.prisma.category.update({
-      where: { slug },
-      data: { deletedAt: new Date() },
+      where: { slug, deletedAt: null },
+      data: {
+        deletedAt,
+        products: {
+          updateMany: { where: { deletedAt: null }, data: { deletedAt } },
+        },
+      },
     });
   }
 }

@@ -61,12 +61,26 @@ describe('OrderDetailPage', () => {
     render(<OrderDetailPage />);
     expect(await screen.findByText('Order #1')).toBeDefined();
     expect(screen.getByText('Sicilian')).toBeDefined();
-    expect(screen.getByText('CASH')).toBeDefined();
+    expect(screen.getByText('Cash on Delivery (COD)')).toBeDefined();
     expect(
       screen.getByText((content) => content.includes('456 Oak St')),
     ).toBeDefined();
     expect(screen.getByText('$17.12')).toBeDefined();
     expect(screen.getByText('Pending')).toBeDefined();
+  });
+
+  it.each([
+    ['CARD', 'Credit / Debit Card'],
+    ['WALLET', 'E-Wallet'],
+    ['OTHER', 'OTHER'],
+  ])('should keep an existing %s order readable', async (paymentMethod, label) => {
+    vi.mocked(getOrder).mockResolvedValue({ ...mockOrder, paymentMethod } as never);
+    render(<OrderDetailPage />);
+
+    expect(await screen.findByText('Order #1')).toBeDefined();
+    expect(screen.getByText(label)).toBeDefined();
+    expect(screen.getByText('Sicilian')).toBeDefined();
+    expect(screen.getByText('$17.12')).toBeDefined();
   });
 
   it('should call getOrder with the param id', async () => {

@@ -1,5 +1,7 @@
-import 'dotenv/config';
+import * as dotenv from 'dotenv';
 import { defineConfig, env } from 'prisma/config';
+
+if (process.env.NODE_ENV !== 'test') dotenv.config({ quiet: true });
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',
@@ -8,6 +10,6 @@ export default defineConfig({
   },
   migrations: {
     path: 'prisma/migrations',
-    seed: 'npx tsx prisma/seed.ts',
+    seed: 'npm run seed:demo',
   },
 });

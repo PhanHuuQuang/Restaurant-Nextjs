@@ -67,12 +67,15 @@ npm install
 docker compose up -d
 ```
 
-This starts a PostgreSQL 16 container (`restaurant-postgres`) with user `restaurant`, password `restaurant`, database `restaurant`.
+This starts a PostgreSQL 16 container (`restaurant-postgres`) with user `restaurant`, password `restaurant`, database `restaurant_dev`.
+
+Existing Docker volumes retain their original databases. If upgrading an existing setup, create `restaurant_dev` explicitly and update your development `DATABASE_URL`; changing the Compose environment does not rename an existing database.
 
 ### 3. Create the `.env` file
 
 ```env
-DATABASE_URL="postgresql://restaurant:restaurant@localhost:5432/restaurant"
+NODE_ENV=development
+DATABASE_URL="postgresql://restaurant:restaurant@localhost:5432/restaurant_dev"
 JWT_SECRET_KEY="your_secret_key_here"
 JWT_REFRESH_SECRET_KEY="your_refresh_secret_key_here"
 GOOGLE_CLIENT_ID="your_google_client_id"
@@ -90,10 +93,12 @@ npx prisma migrate dev
 ### 5. Seed demo data
 
 ```bash
-npx prisma db seed
+npm run seed:demo
 ```
 
-This creates 3 categories (pizzas, burgers, pastas) and 14 products with size options (Small/Medium/Large).
+This adds 3 categories (pizzas, burgers, pastas) and 14 products with size options (Small/Medium/Large). Existing menu entries, orders, and users are preserved. Reruns skip existing products. The seed never creates an admin.
+
+Demo seeding requires `NODE_ENV=development` and a local PostgreSQL database whose name ends in `_dev` or `_development`. Missing configuration, remote hosts, other environments, and URLs with query parameters are rejected before connecting. `npx prisma db seed` uses this same guarded command.
 
 ### 6. Start the dev server
 
@@ -103,7 +108,40 @@ npm run start:dev
 
 The API runs at `http://localhost:5555`.
 
+## Isolated E2E database
+
+E2E tests delete test data. They never fall back to the application's `DATABASE_URL` or load the backend `.env`. Create a disposable local PostgreSQL database named `restaurant_test`, then copy the example configuration:
+
+```bash
+cp .env.test.example .env.test.local
+```
+
+Edit `TEST_DATABASE_URL` in `.env.test.local` to point to that database. The file is ignored by Git. Environment variables may be supplied directly instead. The test database must be local (`localhost`, `127.0.0.1`, or `::1`), have a name ending in `_test` or `_e2e`, and differ from any inherited application `DATABASE_URL`. Use a PostgreSQL URL without query parameters or a fragment. Use a database role restricted to this disposable database.
+
+```bash
+npm run test:e2e:prepare  # Apply migrations to TEST_DATABASE_URL only
+npm run test:e2e          # Run serially; clear only the guarded test database
+```
+
+Both commands require `NODE_ENV=test` (set automatically when unset). An inherited `NODE_ENV=production` or `development` is rejected; explicitly set `NODE_ENV=test` for the test commands. Missing or unsafe test configuration fails before application startup, migrations, or cleanup. Cleanup checks the active URL again before deleting any rows. Test-only JWT and OAuth values are supplied by the setup; real OAuth credentials are unnecessary.
+
+## Provision an administrator
+
+Admin provisioning is separate from demo data and is available in production. Set `DATABASE_URL`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` explicitly through your deployment environment or secret manager, then run:
+
+```bash
+npm run admin:provision
+```
+
+There are no fallback admin credentials. The password must contain at least 8 characters and fit within bcrypt's 72 UTF-8 byte limit. The command hashes the supplied password and upserts only the user with the supplied email: it creates an admin or promotes the existing user and sets their password. Other user fields, all menu data, and all orders are preserved. Rerunning deliberately sets that user's password to the newly supplied value. Apply database migrations before provisioning; do not run demo seeding in production.
+
 ## API
+
+The frontend admin dashboard is available at `/admin` to users with the `ADMIN` role. Management writes for categories and products, `GET /orders`, and `PATCH /orders/:id/status` require admin authentication. Order details are available to the owning customer or an admin. Authentication checks the current active account and role, so demotion or deletion invalidates administrative access for existing tokens.
+
+COD orders transition from `PENDING` to `DELIVERED` after delivery and cash collection, or to `CANCELLED` before delivery. Marking a pending order `PAID` is rejected. Existing `PAID` orders may transition to `DELIVERED` or `CANCELLED`. Delivered and cancelled orders are terminal; concurrent changes return a conflict instead of overwriting another admin's update.
+
+Category and product deletion endpoints archive records. Archiving a category also archives its active products atomically. Historical orders and their saved prices, sizes, and quantities remain readable. Product size replacement is atomic; size names must be unique, and products must reference an active category.
 
 Interactive documentation (Swagger): `http://localhost:5555/api`
 
@@ -152,7 +190,10 @@ npm run test             # Unit tests (Jest)
 npx prisma studio        # Browse the database in the browser
 npx prisma generate      # Regenerate Prisma client (required after schema changes)
 npx prisma migrate dev   # Apply migrations in development
-npx prisma db seed       # Re-seed demo data
+npm run seed:demo         # Add missing demo menu entries in development only
+npm run admin:provision   # Provision an admin using explicit credentials
+npm run test:e2e:prepare  # Migrate the dedicated local test database
+npm run test:e2e          # Run isolated E2E tests
 npx prisma migrate reset # Reset database and re-apply all migrations
 ```
 

@@ -1,5 +1,6 @@
 import {
   IsArray,
+  ArrayUnique,
   IsBoolean,
   IsInt,
   IsNotEmpty,
@@ -9,9 +10,10 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 
 export class ProductOptionDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @IsNotEmpty()
   title: string;
@@ -40,6 +42,15 @@ export class CreateProductDto {
 
   @IsOptional()
   @IsArray()
+  @ArrayUnique(
+    (option: ProductOptionDto) =>
+      typeof option?.title === 'string'
+        ? option.title.toLowerCase()
+        : option?.title,
+    {
+      message: 'Each product size must have a unique name.',
+    },
+  )
   @ValidateNested({ each: true })
   @Type(() => ProductOptionDto)
   options?: ProductOptionDto[];

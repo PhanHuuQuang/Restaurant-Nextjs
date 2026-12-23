@@ -2,7 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
-  IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -22,7 +22,9 @@ export class CreateOrderDto {
   phone: string;
 
   @IsOptional()
-  @IsEnum(PaymentMethod)
+  @IsIn([PaymentMethod.CASH], {
+    message: 'Only cash on delivery (CASH) is supported for checkout.',
+  })
   paymentMethod?: PaymentMethod;
 
   @IsNotEmpty()
